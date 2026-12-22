@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F4C5C" />
+  <title>Sign In — TAXPILOT</title>
+  <meta name="description" content="Sign in or create your TAXPILOT account — Your Intelligent Co-Pilot for Tax Planning." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F4C5C'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='34' fill='%23F4A259'%3E%E2%82%B9%3C/text%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/static/css/tokens.css" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <link rel="stylesheet" href="/static/css/animations.css" />
+  <link rel="stylesheet" href="/static/css/login.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <main class="auth-page">
+    <div class="auth-shell">
+      <!-- Left Editorial Showcase -->
+      <section class="auth-visual" aria-label="About TAXPILOT">
+        <a href="/" class="auth-brand">
+          <span class="brand-mark">₹</span>
+          <span class="auth-brand-name">TAXPILOT</span>
+        </a>
+
+        <div>
+          <h1 class="auth-visual-title">
+            Welcome back to <span>TAXPILOT.</span>
+          </h1>
+          <p class="auth-visual-sub">
+            Your Intelligent Co-Pilot for Tax Planning. Compare Old and New regimes clearly for Tax Year 2026-27 (Income-tax Act, 2025).
+          </p>
+
+          <div class="auth-feature-list">
+            <div class="auth-feature-item">
+              <span class="auth-feature-dot">✓</span>
+              <span>Deterministic Python engine · 5/5 official cases verified</span>
+            </div>
+            <div class="auth-feature-item">
+              <span class="auth-feature-dot">✦</span>
+              <span>PILOT AI answers grounded strictly in verified tax notes</span>
+            </div>
+            <div class="auth-feature-item">
+              <span class="auth-feature-dot">🛡</span>
+              <span>No PAN, Aadhaar, or bank details ever collected</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-visual-foot">
+          Educational estimate only · Always verify on incometaxindia.gov.in before filing.
+        </div>
+      </section>
+
+      <!-- Right Sign In / Register Card -->
+      <section class="auth-form-panel">
+        <a href="/" class="auth-back-link">← Back to TAXPILOT</a>
+
+        <h2 class="auth-heading" id="authHeading">Sign in</h2>
+        <p class="auth-sub" id="authSub">Enter your email and password to continue.</p>
+
+        <div class="auth-tabs" role="tablist" aria-label="Account mode">
+          <button type="button" class="auth-tab active" role="tab" aria-selected="true" id="tabLogin">Sign in</button>
+          <button type="button" class="auth-tab" role="tab" aria-selected="false" id="tabRegister">Create account</button>
+        </div>
+
+        <div class="auth-alert" id="authAlert" role="alert"></div>
+
+        <form class="auth-form" id="authForm" novalidate>
+          <div class="auth-field" id="nameField" style="display:none">
+            <label class="auth-label" for="authName">Full name</label>
+            <input type="text" id="authName" class="auth-input" placeholder="e.g. Rahul Sharma" autocomplete="name" />
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="authEmail">Email address</label>
+            <input type="email" id="authEmail" class="auth-input" placeholder="you@example.com" autocomplete="email" required />
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="authPassword">Password</label>
+            <div class="auth-input-wrap">
+              <input type="password" id="authPassword" class="auth-input with-toggle" placeholder="Enter your password" autocomplete="current-password" required />
+              <button type="button" class="pw-toggle" id="pwToggle" aria-label="Show password">Show</button>
+            </div>
+          </div>
+
+          <div class="auth-field" id="confirmField" style="display:none">
+            <label class="auth-label" for="authConfirm">Confirm password</label>
+            <input type="password" id="authConfirm" class="auth-input" placeholder="Re-enter your password" autocomplete="new-password" />
+          </div>
+
+          <div class="auth-row" id="loginOptions">
+            <label class="auth-check">
+              <input type="checkbox" id="rememberChk" checked />
+              <span>Keep me signed in</span>
+            </label>
+            <span style="font-size:0.76rem;color:var(--ink-400)">Min. 6 chars for new accounts</span>
+          </div>
+
+          <button type="submit" class="btn-primary auth-submit" id="authSubmit">Sign in →</button>
+        </form>
+
+        <div class="auth-divider">or</div>
+
+        <a href="/" class="btn-secondary auth-guest-btn">Continue as guest (no account needed)</a>
+
+        <p class="auth-privacy">
+          Passwords are salted &amp; hashed on the server. TAXPILOT never asks for PAN, Aadhaar, or bank details.
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      let mode = 'login';
+      const tabLogin = document.getElementById('tabLogin');
+      const tabRegister = document.getElementById('tabRegister');
+      const nameField = document.getElementById('nameField');
+      const confirmField = document.getElementById('confirmField');
+      const authName = document.getElementById('authName');
+      const authEmail = document.getElementById('authEmail');
+      const authPassword = document.getElementById('authPassword');
+      const authConfirm = document.getElementById('authConfirm');
+      const rememberChk = document.getElementById('rememberChk');
+      const authHeading = document.getElementById('authHeading');
+      const authSub = document.getElementById('authSub');
+      const authSubmit = document.getElementById('authSubmit');
+      const authAlert = document.getElementById('authAlert');
+      const pwToggle = document.getElementById('pwToggle');
+      const loginOptions = document.getElementById('loginOptions');
+      const form = document.getElementById('authForm');
+
+      function showAlert(msg, kind) {
+        authAlert.textContent = msg;
+        authAlert.className = 'auth-alert show ' + kind;
+      }
+
+      function clearAlert() {
+        authAlert.className = 'auth-alert';
+        authAlert.textContent = '';
+      }
+
+      function setMode(next) {
+        mode = next;
+        clearAlert();
+        const isReg = mode === 'register';
+        tabLogin.classList.toggle('active', !isReg);
+        tabLogin.setAttribute('aria-selected', String(!isReg));
+        tabRegister.classList.toggle('active', isReg);
+        tabRegister.setAttribute('aria-selected', String(isReg));
+        nameField.style.display = isReg ? 'flex' : 'none';
+        confirmField.style.display = isReg ? 'flex' : 'none';
+        loginOptions.style.display = isReg ? 'none' : 'flex';
+        authHeading.textContent = isReg ? 'Create account' : 'Sign in';
+        authSub.textContent = isReg
+          ? 'Save your TAXPILOT access with just your name and email.'
+          : 'Enter your email and password to continue.';
+        authSubmit.textContent = isReg ? 'Create account →' : 'Sign in →';
+        authPassword.setAttribute('autocomplete', isReg ? 'new-password' : 'current-password');
+        authPassword.placeholder = isReg ? 'At least 6 characters' : 'Enter your password';
+        if (isReg) authName.focus();
+        else authEmail.focus();
+      }
+
+      tabLogin.addEventListener('click', () => setMode('login'));
+      tabRegister.addEventListener('click', () => setMode('register'));
+
+      pwToggle.addEventListener('click', () => {
+        const hidden = authPassword.type === 'password';
+        authPassword.type = hidden ? 'text' : 'password';
+        pwToggle.textContent = hidden ? 'Hide' : 'Show';
+        pwToggle.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlert();
+        const email = authEmail.value.trim();
+        const password = authPassword.value;
+        const confirmPw = authConfirm.value;
+        const name = authName.value.trim();
+        const remember = rememberChk ? rememberChk.checked : true;
+
+        if (mode === 'register' && name.length < 2) {
+          showAlert('Please enter your name (at least 2 characters).', 'error');
+          authName.focus();
+          return;
+        }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+          showAlert('Please enter a valid email address.', 'error');
+          authEmail.focus();
+          return;
+        }
+        if (password.length < (mode === 'register' ? 6 : 1)) {
+          showAlert(
+            mode === 'register' ? 'Password must be at least 6 characters.' : 'Please enter your password.',
+            'error'
+          );
+          authPassword.focus();
+          return;
+        }
+        if (mode === 'register' && password !== confirmPw) {
+          showAlert('Passwords do not match. Please re-enter them.', 'error');
+          authConfirm.focus();
+          return;
+        }
+
+        authSubmit.disabled = true;
+        authSubmit.textContent = mode === 'register' ? 'Creating account…' : 'Signing in…';
+        try {
+          const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
+          const payload = mode === 'register'
+            ? { name, email, password, remember: true }
+            : { email, password, remember };
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showAlert(data.error || 'Could not complete sign in. Please try again.', 'error');
+            authSubmit.disabled = false;
+            authSubmit.textContent = mode === 'register' ? 'Create account →' : 'Sign in →';
+            return;
+          }
+          showAlert(`Welcome, ${data.user.name}! Redirecting to TAXPILOT…`, 'success');
+          setTimeout(() => { window.location.href = '/'; }, 550);
+        } catch {
+          showAlert('Unable to reach the server. Please check that TAXPILOT is running.', 'error');
+          authSubmit.disabled = false;
+          authSubmit.textContent = mode === 'register' ? 'Create account →' : 'Sign in →';
+        }
+      });
+
+      // If already signed in, show friendly status with Sign out option
+      fetch('/api/auth/me')
+        .then((r) => r.json())
+        .then((data) => {
+          if (data && data.user) {
+            authAlert.innerHTML = '';
+            const span = document.createElement('span');
+            span.textContent = `Already signed in as ${data.user.name} (${data.user.email}). `;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = 'Sign out';
+            btn.style.cssText = 'border:0;background:none;color:var(--teal-800);font-weight:700;text-decoration:underline;cursor:pointer;padding:0;font-size:inherit';
+            btn.addEventListener('click', async () => {
+              await fetch('/api/auth/logout', { method: 'POST' });
+              clearAlert();
+            });
+            authAlert.appendChild(span);
+            authAlert.appendChild(btn);
+            authAlert.className = 'auth-alert show success';
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>

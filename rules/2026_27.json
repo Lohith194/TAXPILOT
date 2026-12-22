@@ -1,0 +1,102 @@
+{
+  "tax_year": "2026-27",
+  "label": "Tax Year 2026-27",
+  "sublabel": "Apr 2026 – Mar 2027 · Income-tax Act, 2025",
+  "act_name": "Income-tax Act, 2025",
+  "max_salary_supported": 5000000,
+  "cess_rate": 0.04,
+  "section_labels": {
+    "new_regime": "Section 202 (earlier 115BAC)",
+    "rebate": "Section 156 (earlier 87A)",
+    "sec_123": "Section 123 (earlier 80C)",
+    "sec_124": "Section 124 (earlier 80CCD)",
+    "sec_126": "Section 126 (earlier 80D)",
+    "hra": "HRA Exemption (Income-tax Rules, 2026)",
+    "savings_interest": "Savings Interest Deduction (earlier 80TTA/80TTB)"
+  },
+  "hra": {
+    "metro_percent": 0.50,
+    "non_metro_percent": 0.40,
+    "rent_salary_threshold_percent": 0.10,
+    "metro_cities": [
+      "Delhi",
+      "Mumbai",
+      "Kolkata",
+      "Chennai",
+      "Bengaluru",
+      "Hyderabad",
+      "Pune",
+      "Ahmedabad"
+    ],
+    "note": "Under the Income-tax Rules, 2026, the 50% metro list covers 8 cities: Delhi, Mumbai, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, and Ahmedabad. Confirm against incometaxindia.gov.in before filing."
+  },
+  "limits": {
+    "sec_123": 150000,
+    "sec_124_self": 50000,
+    "sec_126_self_below_60": 25000,
+    "sec_126_self_senior": 50000,
+    "sec_126_parents_below_60": 25000,
+    "sec_126_parents_senior": 50000,
+    "savings_interest_below_60": 10000,
+    "savings_interest_senior": 50000
+  },
+  "new_regime": {
+    "name": "New Regime",
+    "section": "Section 202 (earlier 115BAC)",
+    "standard_deduction": 75000,
+    "slabs": [
+      { "min": 0, "max": 400000, "rate": 0.00, "label": "Up to ₹4 lakh" },
+      { "min": 400000, "max": 800000, "rate": 0.05, "label": "₹4 – ₹8 lakh" },
+      { "min": 800000, "max": 1200000, "rate": 0.10, "label": "₹8 – ₹12 lakh" },
+      { "min": 1200000, "max": 1600000, "rate": 0.15, "label": "₹12 – ₹16 lakh" },
+      { "min": 1600000, "max": 2000000, "rate": 0.20, "label": "₹16 – ₹20 lakh" },
+      { "min": 2000000, "max": 2400000, "rate": 0.25, "label": "₹20 – ₹24 lakh" },
+      { "min": 2400000, "max": null, "rate": 0.30, "label": "Above ₹24 lakh" }
+    ],
+    "rebate": {
+      "max_taxable_income": 1200000,
+      "max_rebate": 60000,
+      "section": "Section 156 (earlier 87A)"
+    },
+    "marginal_relief": true,
+    "allowed_deductions": ["standard_deduction"]
+  },
+  "old_regime": {
+    "name": "Old Regime",
+    "section": "Old Regime (optional)",
+    "standard_deduction": 50000,
+    "slabs_by_age": {
+      "below_60": [
+        { "min": 0, "max": 250000, "rate": 0.00, "label": "Up to ₹2.5 lakh" },
+        { "min": 250000, "max": 500000, "rate": 0.05, "label": "₹2.5 – ₹5 lakh" },
+        { "min": 500000, "max": 1000000, "rate": 0.20, "label": "₹5 – ₹10 lakh" },
+        { "min": 1000000, "max": null, "rate": 0.30, "label": "Above ₹10 lakh" }
+      ],
+      "60_79": [
+        { "min": 0, "max": 300000, "rate": 0.00, "label": "Up to ₹3 lakh" },
+        { "min": 300000, "max": 500000, "rate": 0.05, "label": "₹3 – ₹5 lakh" },
+        { "min": 500000, "max": 1000000, "rate": 0.20, "label": "₹5 – ₹10 lakh" },
+        { "min": 1000000, "max": null, "rate": 0.30, "label": "Above ₹10 lakh" }
+      ],
+      "80_plus": [
+        { "min": 0, "max": 500000, "rate": 0.00, "label": "Up to ₹5 lakh" },
+        { "min": 500000, "max": 1000000, "rate": 0.20, "label": "₹5 – ₹10 lakh" },
+        { "min": 1000000, "max": null, "rate": 0.30, "label": "Above ₹10 lakh" }
+      ]
+    },
+    "rebate": {
+      "max_taxable_income": 500000,
+      "max_rebate": 12500,
+      "section": "Section 156 (earlier 87A)"
+    },
+    "marginal_relief": false,
+    "allowed_deductions": [
+      "standard_deduction",
+      "hra",
+      "sec_123",
+      "sec_124_self",
+      "sec_126",
+      "savings_interest"
+    ]
+  }
+}

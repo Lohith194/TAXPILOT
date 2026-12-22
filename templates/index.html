@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F4C5C" />
+  <title>TAXPILOT — Your Intelligent Co-Pilot for Tax Planning.</title>
+  <meta name="description" content="TAXPILOT — Your Intelligent Co-Pilot for Tax Planning. Compare Old vs New Indian income tax regimes for Tax Year 2026-27 (Income-tax Act, 2025) with interactive waterfall charts, opportunity badges, live What-If sliders, and PILOT AI." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F4C5C'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='34' fill='%23F4A259'%3E%E2%82%B9%3C/text%3E%3C/svg%3E" />
+
+  <!-- Fonts (graceful system fallback if offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/static/css/tokens.css" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <link rel="stylesheet" href="/static/css/animations.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <!-- ==========================================
+       STICKY FROSTED TOP NAVIGATION
+       ========================================== -->
+  <header class="top-nav">
+    <div class="container nav-inner">
+      <button type="button" class="brand" data-nav="landing" aria-label="TAXPILOT home">
+        <span class="brand-mark">₹</span>
+        <span class="brand-text">
+          <span class="brand-name">TAXPILOT</span>
+          <span class="brand-tag">Your Intelligent Co-Pilot for Tax Planning.</span>
+        </span>
+      </button>
+
+      <nav class="nav-links" aria-label="Primary">
+        <button type="button" class="nav-pill active" data-nav="landing">Home</button>
+        <button type="button" class="nav-pill" data-nav="profile">Profile</button>
+        <button type="button" class="nav-pill" data-nav="dashboard">Duel</button>
+        <button type="button" class="nav-pill" data-nav="lab">What-If</button>
+        <button type="button" class="nav-pill" data-nav="report">Report</button>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="year-switch" role="group" aria-label="Tax year">
+          <button type="button" class="year-btn active" data-year="2026-27">2026-27</button>
+          <button type="button" class="year-btn" data-year="2025-26">2025-26</button>
+        </div>
+        <button type="button" class="btn-saathi" id="openSaathiBtn" aria-label="Open PILOT AI assistant">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span class="saathi-text">PILOT AI</span>
+          <span aria-hidden="true">✦</span>
+        </button>
+        <a href="/login" id="authNavLink" class="year-btn" style="text-decoration:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--teal-800);padding:6px 12px;font-weight:700" aria-label="Sign in">Login</a>
+        <button type="button" class="btn-icon-ghost" id="clearDataBtn" title="Clear my data" aria-label="Clear my data">
+          <span aria-hidden="true">↺</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="container">
+
+      <!-- ==========================================
+           VIEW 1: LANDING (Editorial Hero + Bento)
+           ========================================== -->
+      <section id="view-landing" class="view-panel active">
+        <div class="hero-grid">
+          <div>
+            <div class="eyebrow">✦ Income-tax Act, 2025 · Tax Year 2026-27</div>
+            <h1 class="hero-title">
+              Don’t just show the tax.<br />
+              <span class="accent">Show the story behind it.</span>
+            </h1>
+            <p class="hero-sub">
+              Compare Old and New regimes side by side, watch every rupee travel from salary to final tax, uncover unused deductions, and test choices live — in under 3 minutes.
+            </p>
+            <div class="hero-cta-row">
+              <button type="button" class="btn-primary" data-start-wizard>
+                Start my tax story <span aria-hidden="true">→</span>
+              </button>
+              <button type="button" class="btn-secondary" data-persona="rahul">
+                Try Rahul’s ₹12L Demo
+              </button>
+            </div>
+            <div class="trust-row">
+              <span class="trust-item"><span class="trust-check">✓</span> No PAN, Aadhaar or bank details</span>
+              <span class="trust-item"><span class="trust-check">✓</span> No sign-up required</span>
+              <span class="trust-item"><span class="trust-check">✓</span> Dual labels: Sec 123 (earlier 80C)</span>
+            </div>
+          </div>
+
+          <div class="hero-preview-wrap">
+            <div class="hero-preview-card">
+              <div class="preview-top">
+                <span class="preview-badge">Live Salary Preview</span>
+                <span style="font-size:0.74rem;color:rgba(255,255,255,0.68)">2026-27 Slabs</span>
+              </div>
+              <div class="preview-salary-label">Slide to preview annual salary</div>
+              <div class="preview-salary-val tnum" id="heroSalaryValue">₹12,75,000</div>
+              <input id="heroSalarySlider" type="range" class="ts-slider on-dark" min="600000" max="3000000" step="25000" value="1275000" aria-label="Preview annual salary" />
+              <div class="slider-bounds" style="color:rgba(255,255,255,0.62)">
+                <span>₹6L</span><span>₹12.75L</span><span>₹20L</span><span>₹30L</span>
+              </div>
+
+              <div class="preview-mini-cards">
+                <div class="mini-regime win">
+                  <div class="mini-regime-label">New (Sec 202)</div>
+                  <div class="mini-regime-tax tnum" id="heroNewTax">₹0</div>
+                </div>
+                <div class="mini-regime">
+                  <div class="mini-regime-label">Old (Base)</div>
+                  <div class="mini-regime-tax tnum" id="heroOldTax">₹1,63,800</div>
+                </div>
+              </div>
+              <div class="preview-note" id="heroPreviewNote">
+                ✨ <strong>₹0 tax zone!</strong> Standard deduction + Sec 156 (87A) rebate wipes it out.
+              </div>
+            </div>
+
+            <div class="float-chip">
+              <span class="float-chip-icon">🛡️</span>
+              <span>
+                <strong>Tested Rule Engine</strong><br />
+                <span style="color:var(--ink-500);font-weight:500;font-size:0.74rem">5/5 official cases match to ₹0</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5-Stop Money Journey Rail -->
+        <div class="journey-rail" aria-label="Five stops of your money journey">
+          <div class="stop-card"><div class="stop-num">01 · Tell</div><div class="stop-name">Money Profile</div><div class="stop-desc">One card at a time, skipping what doesn’t apply.</div></div>
+          <div class="stop-card"><div class="stop-num">02 · See</div><div class="stop-name">Regime Duel</div><div class="stop-desc">Two cards flip &amp; count up — winner glows mint.</div></div>
+          <div class="stop-card"><div class="stop-num">03 · Discover</div><div class="stop-name">Opportunities</div><div class="stop-desc">Claimed, Room left, Need info &amp; Regime badges.</div></div>
+          <div class="stop-card"><div class="stop-num">04 · Play</div><div class="stop-name">What-If Lab</div><div class="stop-desc">Drag sliders &amp; see instant tax deltas live.</div></div>
+          <div class="stop-card"><div class="stop-num">05 · Take away</div><div class="stop-name">PDF Snapshot</div><div class="stop-desc">One-page printable summary you can keep.</div></div>
+        </div>
+
+        <!-- Instant Demo Personas (from PRD) -->
+        <div class="section-label">Instant demo stories — jump straight to the duel</div>
+        <div class="persona-grid">
+          <button type="button" class="persona-card" data-persona="rahul">
+            <div class="persona-head">
+              <span class="persona-avatar rahul">R</span>
+              <span class="persona-pill">₹12L · Renter</span>
+            </div>
+            <div class="persona-title">Rahul, the confused earner</div>
+            <div class="persona-desc">Pays rent in Bengaluru with ₹50k Sec 123 &amp; ₹15k health insurance. Wants to know which regime wins and why.</div>
+            <span class="persona-cta">Load Rahul’s story →</span>
+          </button>
+
+          <button type="button" class="persona-card" data-persona="priya">
+            <div class="persona-head">
+              <span class="persona-avatar priya">P</span>
+              <span class="persona-pill">₹8L · First Job</span>
+            </div>
+            <div class="persona-title">Priya, the first jobber</div>
+            <div class="persona-desc">New to tax terms, minimal investments, zero rent declaration. Needs calm plain-language clarity.</div>
+            <span class="persona-cta">Load Priya’s story →</span>
+          </button>
+
+          <button type="button" class="persona-card" data-persona="suresh">
+            <div class="persona-head">
+              <span class="persona-avatar suresh">S</span>
+              <span class="persona-pill">₹24L · Planner</span>
+            </div>
+            <div class="persona-title">Suresh, the planner</div>
+            <div class="persona-desc">Mumbai renter with ₹5.4L HRA, full Sec 123 (₹1.5L), senior parents’ cover &amp; NPS — Old beats New!</div>
+            <span class="persona-cta">Load Suresh’s story →</span>
+          </button>
+        </div>
+
+        <!-- Asymmetric Bento Feature Showcase -->
+        <div class="section-label">Built to feel calm, tactile, and crystal clear</div>
+        <div class="bento-grid">
+          <div class="bento-tile dark span-7">
+            <div>
+              <div class="bento-kicker">Signature Experience</div>
+              <h2 class="bento-title">3D Flipping Regime Duel + Interactive Waterfall</h2>
+              <p class="bento-desc">Every rupee is mapped cleanly — from Gross Salary through Deductions, Taxable Income, Slabs, Rebate/Marginal Relief, and 4% Cess. Switch between New and Old with zero page reloads.</p>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button type="button" class="explain-btn on-dark" data-ask="Explain Section 156 (earlier 87A) rebate">✨ Try PILOT AI</button>
+              <button type="button" class="explain-btn on-dark" data-persona="suresh">See Old beat New →</button>
+            </div>
+          </div>
+
+          <div class="bento-tile mint-soft span-5">
+            <div>
+              <div class="bento-kicker">Opportunity Finder</div>
+              <h2 class="bento-title">Four Clear Eligibility Badges</h2>
+              <p class="bento-desc">Spot unused limits under the Income-tax Act, 2025 without guessing what applies to your regime.</p>
+            </div>
+            <div class="mini-badge-cluster">
+              <span class="status-badge claimed">✓ Claimed</span>
+              <span class="status-badge room_left">◔ Room left</span>
+              <span class="status-badge need_info">? Need info</span>
+              <span class="status-badge not_in_regime">— Not in this regime</span>
+            </div>
+          </div>
+
+          <div class="bento-tile marigold-soft span-6">
+            <div>
+              <div class="bento-kicker">What-If Lab</div>
+              <h2 class="bento-title">Play With Sliders Safely</h2>
+              <p class="bento-desc">Test maxing Section 123 (80C), adding senior parents’ health insurance, or shifting rent — without overwriting your real profile until you click Apply.</p>
+            </div>
+          </div>
+
+          <div class="bento-tile span-6">
+            <div>
+              <div class="bento-kicker">Safety &amp; Grounding</div>
+              <h2 class="bento-title">Python Calculates. AI Explains.</h2>
+              <p class="bento-desc">Tax math never touches an LLM. PILOT AI cites verified notes and honestly declines questions outside version 1 scope (like crypto, capital gains, or business income).</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           VIEW 2: MONEY PROFILE (Card-by-Card Wizard)
+           ========================================== -->
+      <section id="view-profile" class="view-panel">
+        <div class="wizard-shell">
+          <div class="wizard-header">
+            <span class="wizard-step-label" id="wizardStepLabel">Step 1 of 9</span>
+            <button type="button" class="chip-btn" data-persona="rahul">Fill demo (Rahul)</button>
+          </div>
+          <div class="wizard-progress-track">
+            <div class="wizard-progress-fill" id="wizardProgressFill" style="width:12%"></div>
+          </div>
+
+          <div class="wizard-card" id="wizardCard"></div>
+
+          <div class="wizard-kbd-hint">
+            Tip: Press <kbd>Enter</kbd> to continue · Your answers stay private in your browser.
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           VIEW 3: DASHBOARD (Regime Duel + Charts + Badges)
+           ========================================== -->
+      <section id="view-dashboard" class="view-panel">
+        <div id="dashboardEmpty" class="empty-state">
+          <h2 style="font-size:1.5rem;color:var(--teal-950);margin-bottom:8px">No tax duel yet</h2>
+          <p style="color:var(--ink-500);margin-bottom:20px">Complete your 2-minute Money Profile or load a sample persona to flip your duel cards.</p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+            <button type="button" class="btn-primary" data-start-wizard>Start my tax story →</button>
+            <button type="button" class="btn-secondary" data-persona="rahul">Load Rahul (₹12L)</button>
+          </div>
+        </div>
+
+        <div id="dashboardContent" style="display:none">
+          <div class="winner-banner" id="winnerBanner"></div>
+          <div id="dashboardNotices"></div>
+
+          <!-- 3D Flipping Duel Cards -->
+          <div class="duel-grid" id="duelGrid"></div>
+
+          <!-- Charts Bento Row -->
+          <div class="charts-grid">
+            <div class="chart-card">
+              <div class="chart-header">
+                <div>
+                  <h2 class="chart-title">Tax Journey Waterfall</h2>
+                  <p class="chart-sub">Hover or tap any bar to see the rule behind the number</p>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <div class="seg-toggle">
+                    <button type="button" class="seg-btn active" data-wf-regime="new">New</button>
+                    <button type="button" class="seg-btn" data-wf-regime="old">Old</button>
+                  </div>
+                  <div class="seg-toggle">
+                    <button type="button" class="seg-btn active" data-wf-stage="income">Income → Taxable</button>
+                    <button type="button" class="seg-btn" data-wf-stage="tax">Slab → Final Tax</button>
+                  </div>
+                </div>
+              </div>
+              <div class="chart-canvas-area" id="waterfallChart"></div>
+              <div class="chart-legend">
+                <span><i class="legend-dot" style="background:#0F4C5C"></i>Start / Subtotal</span>
+                <span><i class="legend-dot" style="background:#5BBA8F"></i>Deduction / Relief</span>
+                <span><i class="legend-dot" style="background:#F4A259"></i>Tax / Cess</span>
+              </div>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-header">
+                <div>
+                  <h2 class="chart-title">New vs Old Side by Side</h2>
+                  <p class="chart-sub">Deductions, slab tax &amp; final tax payable</p>
+                </div>
+              </div>
+              <div class="chart-canvas-area" id="comparisonBarChart"></div>
+              <div class="chart-legend">
+                <span><i class="legend-dot" style="background:#0F4C5C"></i>New Regime (Sec 202)</span>
+                <span><i class="legend-dot" style="background:#F4A259"></i>Old Regime</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Opportunity Finder -->
+          <div class="section-header" style="margin-top:8px">
+            <div>
+              <div class="eyebrow" style="margin-bottom:6px">Stop 3 · Discover</div>
+              <h2 style="font-size:1.45rem;font-weight:800;color:var(--teal-950)">Opportunity Finder</h2>
+              <p style="font-size:0.88rem;color:var(--ink-500)">See what you’ve claimed, where room is left, and what applies only to the Old Regime.</p>
+            </div>
+            <button type="button" class="btn-secondary" data-nav="profile">Edit Profile</button>
+          </div>
+          <div class="opp-filter-row" id="oppFilterRow"></div>
+          <div class="opp-grid" id="oppGrid"></div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           VIEW 4: WHAT-IF LAB (Live Sliders)
+           ========================================== -->
+      <section id="view-lab" class="view-panel">
+        <div class="section-header">
+          <div>
+            <div class="eyebrow" style="margin-bottom:6px">Stop 4 · Play</div>
+            <h1 style="font-size:1.75rem;font-weight:800;color:var(--teal-950)">What-If Lab</h1>
+            <p style="font-size:0.9rem;color:var(--ink-500)">Move sliders to test hypothetical choices — your saved profile stays untouched until you apply.</p>
+          </div>
+        </div>
+
+        <div class="mobile-lab-bar">
+          <span style="font-size:0.78rem;font-weight:700" id="mobileLabSummary">Adjust sliders below</span>
+          <button type="button" class="explain-btn on-dark" id="mobileLabApply" onclick="document.getElementById('labApplyBtn').click()">Apply</button>
+        </div>
+
+        <div class="lab-preset-row">
+          <button type="button" class="chip-btn" data-lab-preset="max123">⚡ Max Sec 123 (₹1.5L)</button>
+          <button type="button" class="chip-btn" data-lab-preset="addHealth">🩺 Add Health Ins. (₹25k)</button>
+          <button type="button" class="chip-btn" data-lab-preset="addNps">🏦 Add NPS (₹50k)</button>
+          <button type="button" class="chip-btn" data-lab-preset="cliff">🛡️ Test ₹12.85L Cliff</button>
+        </div>
+
+        <div class="lab-layout" style="margin-top:14px">
+          <div class="lab-controls">
+            <div class="slider-card">
+              <div class="slider-head">
+                <div><div class="slider-title">Annual Salary</div><div class="slider-sub">Resident salaried v1 scope up to ₹50L</div></div>
+                <span class="slider-val-pill" id="labSalaryVal">₹12,00,000</span>
+              </div>
+              <input id="labSalary" type="range" class="ts-slider" min="300000" max="4500000" step="25000" value="1200000" />
+              <div class="slider-bounds"><span>₹3L</span><span>₹12.85L</span><span>₹25L</span><span>₹45L</span></div>
+            </div>
+
+            <div class="slider-card">
+              <div class="slider-head">
+                <div><div class="slider-title">Investments — Section 123 (earlier 80C)</div><div class="slider-sub">Old Regime only · Max ₹1,50,000</div></div>
+                <span class="slider-val-pill" id="labSec123Val">₹0</span>
+              </div>
+              <input id="labSec123" type="range" class="ts-slider" min="0" max="150000" step="5000" value="0" />
+              <div class="slider-bounds"><span>₹0</span><span>₹75k</span><span>₹1.5L</span></div>
+            </div>
+
+            <div class="slider-card">
+              <div class="slider-head">
+                <div><div class="slider-title">Health Insurance Self — Sec 126 (earlier 80D)</div><div class="slider-sub">Old Regime only · Max ₹25k (₹50k if 60+)</div></div>
+                <span class="slider-val-pill" id="labSec126SelfVal">₹0</span>
+              </div>
+              <input id="labSec126Self" type="range" class="ts-slider" min="0" max="50000" step="5000" value="0" />
+              <div class="slider-bounds"><span>₹0</span><span>₹25k</span><span>₹50k</span></div>
+            </div>
+
+            <div class="slider-card">
+              <div class="slider-head">
+                <div><div class="slider-title">Health Insurance Parents — Sec 126 (earlier 80D)</div><div class="slider-sub">Old Regime only · Up to ₹50k if parents 60+</div></div>
+                <span class="slider-val-pill" id="labSec126ParentsVal">₹0</span>
+              </div>
+              <input id="labSec126Parents" type="range" class="ts-slider" min="0" max="50000" step="5000" value="0" />
+              <div class="slider-bounds"><span>₹0</span><span>₹25k</span><span>₹50k</span></div>
+            </div>
+
+            <div class="slider-card">
+              <div class="slider-head">
+                <div><div class="slider-title">NPS Self Extra — Section 124 (earlier 80CCD)</div><div class="slider-sub">Old Regime only · Max ₹50,000</div></div>
+                <span class="slider-val-pill" id="labNpsVal">₹0</span>
+              </div>
+              <input id="labNps" type="range" class="ts-slider" min="0" max="50000" step="5000" value="0" />
+              <div class="slider-bounds"><span>₹0</span><span>₹25k</span><span>₹50k</span></div>
+            </div>
+
+            <div class="slider-card">
+              <div class="slider-head">
+                <div><div class="slider-title">Annual House Rent Paid</div><div class="slider-sub">Assumes basic pay ≈ 45% of salary if blank</div></div>
+                <span class="slider-val-pill" id="labRentVal">₹0</span>
+              </div>
+              <input id="labRent" type="range" class="ts-slider" min="0" max="900000" step="12000" value="0" />
+              <div class="slider-bounds"><span>₹0</span><span>₹3L</span><span>₹6L</span><span>₹9L</span></div>
+              <label style="display:inline-flex;align-items:center;gap:8px;margin-top:12px;font-size:0.82rem;font-weight:600;color:var(--ink-700);cursor:pointer">
+                <input type="checkbox" id="labMetroToggle" style="width:17px;height:17px;accent-color:var(--teal-800)" />
+                Metro city (50% HRA rule · 8 cities in 2026-27)
+              </label>
+            </div>
+
+            <div class="slider-card">
+              <div class="slider-head">
+                <div><div class="slider-title">Other Interest Income</div><div class="slider-sub">Savings bank &amp; FD annual interest</div></div>
+                <span class="slider-val-pill" id="labInterestVal">₹0</span>
+              </div>
+              <input id="labInterest" type="range" class="ts-slider" min="0" max="200000" step="2000" value="0" />
+              <div class="slider-bounds"><span>₹0</span><span>₹50k</span><span>₹1L</span><span>₹2L</span></div>
+            </div>
+          </div>
+
+          <aside class="lab-cockpit">
+            <div class="preview-badge">Live Simulator Cockpit</div>
+            <h2 style="font-size:1.38rem;font-weight:800;margin-top:12px;line-height:1.2" id="labHeadline">Calculating…</h2>
+            <div class="delta-banner flat" id="labDeltaBanner">Move any slider to test changes live.</div>
+
+            <div class="cockpit-pair">
+              <div class="cockpit-card" id="labNewCard">
+                <div class="cockpit-regime">New Regime</div>
+                <div class="cockpit-tax tnum" id="labNewTax">₹0</div>
+                <div class="cockpit-sub" id="labNewRate">0% effective</div>
+              </div>
+              <div class="cockpit-card" id="labOldCard">
+                <div class="cockpit-regime">Old Regime</div>
+                <div class="cockpit-tax tnum" id="labOldTax">₹0</div>
+                <div class="cockpit-sub" id="labOldRate">0% effective</div>
+              </div>
+            </div>
+
+            <div class="cockpit-actions">
+              <button type="button" class="btn-primary" id="labApplyBtn" style="width:100%">Apply as my profile</button>
+              <button type="button" class="explain-btn on-dark" id="labResetBtn" style="justify-content:center;padding:10px">Reset to my saved profile</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           VIEW 5: REPORT (One-Page Snapshot + PDF)
+           ========================================== -->
+      <section id="view-report" class="view-panel">
+        <div class="report-toolbar">
+          <div>
+            <div class="eyebrow" style="margin-bottom:4px">Stop 5 · Take Away</div>
+            <h1 style="font-size:1.6rem;font-weight:800;color:var(--teal-950)">One-Page Tax Snapshot</h1>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn-secondary" id="printReportBtn">🖨️ Print</button>
+            <button type="button" class="btn-primary" id="downloadPdfBtn">⬇ Download PDF</button>
+          </div>
+        </div>
+
+        <div id="reportEmpty" class="empty-state">
+          <h2 style="font-size:1.4rem;color:var(--teal-950);margin-bottom:8px">Generate your duel first</h2>
+          <p style="color:var(--ink-500);margin-bottom:18px">Complete your Money Profile or load Rahul’s demo to create a printable one-page snapshot and PDF.</p>
+          <button type="button" class="btn-primary" data-persona="rahul">Load Rahul’s Demo →</button>
+        </div>
+
+        <article class="report-sheet" id="reportSheet" style="display:none"></article>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>TAXPILOT</strong> · Your Intelligent Co-Pilot for Tax Planning. Educational estimate only — not professional tax advice. Always verify on <a href="https://incometaxindia.gov.in" target="_blank" rel="noopener noreferrer" style="color:var(--teal-700);font-weight:600">incometaxindia.gov.in</a>.</span>
+      <span>No PAN, Aadhaar, or bank details collected.</span>
+    </div>
+  </footer>
+
+  <!-- Mobile App-Like Floating Bottom Nav -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <button type="button" class="m-nav-btn active" data-nav="landing"><span class="m-icon">⌂</span><span>Home</span></button>
+    <button type="button" class="m-nav-btn" data-nav="profile"><span class="m-icon">✎</span><span>Profile</span></button>
+    <button type="button" class="m-nav-btn" data-nav="dashboard"><span class="m-icon">⇄</span><span>Duel</span></button>
+    <button type="button" class="m-nav-btn" data-nav="lab"><span class="m-icon">◈</span><span>What-If</span></button>
+    <button type="button" class="m-nav-btn" data-nav="report"><span class="m-icon">▤</span><span>Report</span></button>
+  </nav>
+
+  <!-- PILOT AI Slide-In Panel / Mobile Bottom Sheet -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="saathi-drawer" id="saathiDrawer" aria-label="PILOT AI assistant">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-title">✦ PILOT AI</div>
+        <div class="drawer-sub">Your Intelligent Tax Co-Pilot.</div>
+      </div>
+      <button type="button" class="drawer-close" id="closeSaathiBtn" aria-label="Close PILOT AI">×</button>
+    </div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-suggestions" id="chatSuggestions"></div>
+    <form class="chat-form" id="chatForm">
+      <input type="text" id="chatInput" class="chat-input" placeholder="Ask about slabs, HRA, 80C / Sec 123…" autocomplete="off" />
+      <button type="submit" class="chat-send">Send</button>
+    </form>
+  </aside>
+
+  <div class="chart-tooltip" id="chartTooltip" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/static/js/formatters.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/charts.js"></script>
+  <script src="/static/js/app.js"></script>
+  <script>
+    (function () {
+      const link = document.getElementById('authNavLink');
+      if (!link) return;
+      fetch('/api/auth/me')
+        .then((r) => r.json())
+        .then((data) => {
+          if (data && data.user && data.user.name) {
+            const first = data.user.name.trim().split(/\s+/)[0];
+            link.textContent = 'Logout';
+            link.title = 'Signed in as ' + data.user.email;
+            link.href = '#logout';
+            link.setAttribute('aria-label', 'Sign out ' + first);
+            link.addEventListener('click', async (e) => {
+              e.preventDefault();
+              await fetch('/api/auth/logout', { method: 'POST' });
+              window.location.href = '/login';
+            });
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>

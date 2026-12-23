@@ -22,6 +22,7 @@ from engine.auth import (
     SESSION_COOKIE,
     SESSION_TTL_SECONDS,
     delete_session,
+    get_auth_backend_name,
     get_user_by_token,
     login_user,
     register_user,
@@ -185,7 +186,12 @@ try:
 
     @app.get("/api/health")
     def api_health():
-        return jsonify({"status": "ok", "service": "taxpilot", "backend": "flask"})
+        return jsonify({
+            "status": "ok",
+            "service": "taxpilot",
+            "backend": "flask",
+            "auth_db": get_auth_backend_name(),
+        })
 
     @app.get("/api/rules/<tax_year>")
     def api_rules(tax_year: str):
@@ -300,7 +306,12 @@ class _TaxSaathiFallbackHandler(BaseHTTPRequestHandler):
             self._send_json({"user": get_user_by_token(self._get_session_token())})
             return
         if path == "/api/health":
-            self._send_json({"status": "ok", "service": "taxpilot", "backend": "stdlib"})
+            self._send_json({
+                "status": "ok",
+                "service": "taxpilot",
+                "backend": "stdlib",
+                "auth_db": get_auth_backend_name(),
+            })
             return
         if path.startswith("/api/rules/"):
             year = path.split("/api/rules/", 1)[1].strip("/")

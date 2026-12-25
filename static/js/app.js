@@ -3,6 +3,33 @@
 (function () {
   const TS = window.TS;
   const STORAGE_KEY = 'taxsaathi_profile_v1';
+  const CHAT_STORAGE_KEY = 'taxpilot_chat_v1';
+  const DEFAULT_CHAT_MESSAGES = [
+    {
+      role: 'bot',
+      text: "Hi! I'm **PILOT AI** — Your Intelligent Tax Co-Pilot. Ask me about your result, tax slabs, HRA, Section 123 (earlier 80C), Section 126 (earlier 80D), NPS, or marginal relief. I only answer from TAXPILOT's verified notes.",
+      sources: [],
+    },
+  ];
+
+  function loadSessionChat() {
+    try {
+      const raw = sessionStorage.getItem(CHAT_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function persistSessionChat() {
+    try {
+      sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(state.chatMessages.slice(-20)));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }
 
   const METRO_CITIES_2026 = [
     'Delhi', 'Mumbai', 'Kolkata', 'Chennai',
@@ -101,13 +128,7 @@
     chartStage: 'income',
     oppFilter: 'all',
     chatOpen: false,
-    chatMessages: [
-      {
-        role: 'bot',
-        text: "Hi! I'm **PILOT AI** — Your Intelligent Tax Co-Pilot. Ask me about your result, tax slabs, HRA, Section 123 (earlier 80C), Section 126 (earlier 80D), NPS, or marginal relief. I only answer from TAXPILOT's verified notes.",
-        sources: [],
-      },
-    ],
+    chatMessages: loadSessionChat() || [...DEFAULT_CHAT_MESSAGES],
     chatSuggestions: [
       'Why is my old regime tax higher?',
       'How is marginal relief calculated?',
@@ -1089,9 +1110,10 @@
     const q = (text || '').trim();
     if (!q) return;
     const recentHistory = state.chatMessages
-      .slice(-6)
+      .slice(-10)
       .map((m) => ({ role: m.role, text: m.text }));
     state.chatMessages.push({ role: 'user', text: q, sources: [] });
+    persistSessionChat();
     renderChat(true);
     try {
       const profileToSend = state.result ? state.profile : null;
@@ -1109,6 +1131,7 @@
         sources: [],
       });
     }
+    persistSessionChat();
     renderChat(false);
   }
 
@@ -1284,9 +1307,15 @@
       }
     });
 
-    // Ask Saathi Drawer
+    // PILOT AI Drawer
     document.getElementById('openSaathiBtn')?.addEventListener('click', () => openChat());
     document.getElementById('closeSaathiBtn')?.addEventListener('click', closeChat);
+    document.getElementById('clearChatBtn')?.addEventListener('click', () => {
+      state.chatMessages = [...DEFAULT_CHAT_MESSAGES];
+      try { sessionStorage.removeItem(CHAT_STORAGE_KEY); } catch {}
+      renderChat(false);
+      showToast('Chat history cleared.');
+    });
     document.getElementById('drawerBackdrop')?.addEventListener('click', closeChat);
     document.getElementById('chatForm')?.addEventListener('submit', (e) => {
       e.preventDefault();

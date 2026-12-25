@@ -7,10 +7,9 @@
 
 ```bash
 cd taxsaathi
-# Optional: install Flask & pytest (works even without external packages!)
 pip install -r requirements.txt
 
-# Run all unit tests (tax engine, eligibility, AI retriever, PDF & authentication)
+# Run all unit tests (tax engine, eligibility, AI retriever, PDF & auth)
 python -m unittest discover -s tests -v
 
 # Start the web app (Desktop + Mobile responsive)
@@ -19,20 +18,37 @@ python app.py
 
 Open **http://localhost:5000** in your computer or phone browser (on the same Wi-Fi, use `http://<your-computer-ip>:5000`).
 
+## Environment Variables (Local & Render)
+
+Configure these server-side environment variables in `taxsaathi/.env` (local) or **Render → Service → Environment**:
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | For Supabase | Supabase PostgreSQL connection string (`postgresql://...?sslmode=require`). Leave blank locally to fall back to `data/auth.db`. |
+| `GEMINI_API_KEY` | For PILOT AI | Google Gemini API key (keeps PILOT AI running via `google-genai`; falls back to offline verified notes if blank). |
+| `GEMINI_MODEL` | Optional | Gemini model name (defaults to `gemini-3.5-flash-lite`). |
+| `PORT` | Optional | Server port (Render sets this automatically; defaults to `5000` locally). |
+
+Never commit `.env` or `data/*.db` to GitHub (`.gitignore` already excludes them).
+
+## Migrating Existing SQLite Users to Supabase
+
+1. Paste your Supabase connection string into `taxsaathi/.env` as `DATABASE_URL=...`.
+2. Run the one-time migration script (reads `data/auth.db` without modifying or deleting it):
+   ```bash
+   cd taxsaathi
+   python scripts/migrate_sqlite_to_supabase.py
+   ```
+3. Restart `python app.py` — registration, login, logout, and sessions now run on Supabase PostgreSQL while keeping existing user accounts and PBKDF2 password hashes intact.
+
 ## Authentication & Guest Access
 
 - Visit **`/login`** (or click **Login** in the top header) to **Sign in** or **Create an account**.
 - **Guest access** stays fully open: users can click **Continue as guest** to run tax comparisons, What-If simulations, PILOT AI, and PDF reports without creating an account.
 - **Security**:
-  - Passwords are salted and hashed with **PBKDF2-HMAC-SHA256** (200,000 iterations) and verified using constant-time comparison (`hmac.compare_digest`).
-  - Sessions use cryptographically random server-side tokens stored in SQLite (`data/auth.db`, auto-created on first run) delivered via `HttpOnly; SameSite=Lax` cookies.
-  - **Keep me signed in** issues a 7-day persistent cookie; unchecking it issues a browser-session cookie.
-  - **Logout** invalidates the server-side session token and clears the cookie.
+  - Salted **PBKDF2-HMAC-SHA256** (200,000 iterations) + constant-time verification (`hmac.compare_digest`).
+  - Server-side session tokens delivered via `HttpOnly; SameSite=Lax` cookies (`taxsaathi_session`).
   - Never asks for or stores PAN, Aadhaar, or bank account details.
-
-## Optional LLM Explanations
-
-Copy `.env.example` to `.env` and add `GEMINI_API_KEY=...` if you want Gemini-powered answers over the verified markdown notes. Without an API key, **PILOT AI** runs 100% locally and accurately using deterministic grounded retrieval over `ai/knowledge/*.md`.
 
 ## API Endpoints
 
@@ -46,7 +62,7 @@ Copy `.env.example` to `.env` and add `GEMINI_API_KEY=...` if you want Gemini-po
 | `POST` | `/api/calculate` | Both regimes with step-by-step breakdown & story |
 | `POST` | `/api/opportunities` | 4-state eligibility badges & unused limits |
 | `POST` | `/api/simulate` | What-If recalculation with delta vs baseline |
-| `POST` | `/api/ask` | Grounded Q&A with verified note sources |
+| `POST` | `/api/ask` | Grounded PILOT AI Q&A with verified note sources |
 | `POST` | `/api/report` | One-page downloadable PDF snapshot |
 | `GET` | `/api/rules/<year>` | Year-wise tax rules (`2026-27`, `2025-26`) |
 | `GET` | `/api/health` | Service status check |

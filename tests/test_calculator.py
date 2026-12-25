@@ -142,6 +142,54 @@ class TestEdgeCasesAndFeatures(unittest.TestCase):
         self.assertFalse(refusal["found"])
         self.assertEqual(refusal["mode"], "refusal")
 
+    def test_greeting_and_smalltalk_no_irrelevant_sources(self):
+        for msg in ("hi", "Hello PILOT AI!", "Good morning", "Namaste"):
+            res = answer_question(msg)
+            self.assertTrue(res["found"])
+            self.assertEqual(res["mode"], "intent_greeting")
+            self.assertEqual(res["sources"], [])
+            self.assertIn("PILOT AI", res["answer"])
+
+        calc = calculate_tax({"annual_salary": 1_200_000})
+        res_with_calc = answer_question("Hey", calc)
+        self.assertEqual(res_with_calc["mode"], "intent_greeting")
+        self.assertEqual(res_with_calc["sources"], [])
+        self.assertIn("2026-27", res_with_calc["answer"])
+
+        thanks = answer_question("Thank you!")
+        self.assertEqual(thanks["mode"], "intent_thanks")
+        self.assertEqual(thanks["sources"], [])
+
+    def test_rag_chunking_synonyms_and_fy_distinction(self):
+        from ai.retriever import retrieve_notes
+
+        # Synonym + new knowledge base lookup (80E -> Section 129)
+        chunks_80e, out = retrieve_notes("Is 80E education loan interest deductible?")
+        self.assertFalse(out)
+        self.assertTrue(any(c["filename"] == "tax_saving_strategies.md" for c in chunks_80e))
+
+        # FY 2025-26 vs 2026-27 distinction
+        chunks_fy, out2 = retrieve_notes("What changed between FY 2025-26 and Tax Year 2026-27 for Bangalore HRA?")
+        self.assertFalse(out2)
+        self.assertTrue(any(c["filename"] in ("fy_comparison_2025_2026.md", "hra.md") for c in chunks_fy))
+
+        # Follow-up question with active context
+        calc = calculate_tax({"annual_salary": 1_800_000, "sec_123": 50_000})
+        calc["opportunities"] = find_opportunities(calc["inputs"], calc)
+        followup = answer_question(
+            "How much can I save?",
+            calc,
+            history=[{"role": "user", "text": "Explain Section 123 (earlier 80C)"}],
+        )
+        self.assertTrue(followup["found"])
+        self.assertGreaterEqual(len(followup["sources"]), 1)
+
+        # Deterministic python_simulations check
+        import ai.prompts as prompts_mod
+        ctx_json = prompts_mod._format_calc_context(calc)
+        self.assertIn("python_simulations", ctx_json)
+        self.assertIn("Max Section 123", ctx_json)
+
     def test_ask_saathi_gemini_sdk_mocked(self):
         import ai.prompts as prompts_mod
 

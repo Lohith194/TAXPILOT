@@ -1,7 +1,8 @@
-"""Keyword + phrase retriever over TAXPILOT's verified markdown tax notes."""
+"""Intent classifier and chunked BM25-lite retriever over TAXPILOT's verified notes."""
 
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -16,19 +17,50 @@ STOP_WORDS = {
     "explain", "about", "please", "give", "much", "many",
 }
 
+TAX_SYNONYMS: dict[str, list[str]] = {
+    "80c": ["123", "ppf", "elss", "epf", "lic"],
+    "123": ["80c", "ppf", "elss", "epf"],
+    "80d": ["126", "health", "insurance"],
+    "126": ["80d", "health", "insurance"],
+    "80ccd": ["124", "nps"],
+    "80ccd2": ["124", "employer", "nps"],
+    "124": ["80ccd", "nps"],
+    "87a": ["156", "rebate"],
+    "156": ["87a", "rebate"],
+    "115bac": ["202", "new"],
+    "202": ["115bac", "new"],
+    "24b": ["22", "home", "loan"],
+    "80e": ["129", "education", "loan"],
+    "80g": ["133", "donation", "donations"],
+    "bangalore": ["bengaluru"],
+    "medical": ["health", "126", "80d"],
+    "pf": ["epf", "ppf", "123", "80c"],
+    "rent": ["hra", "metro"],
+    "fy25": ["2025-26"],
+    "fy26": ["2026-27"],
+    "save": ["saving", "strategies", "deduction"],
+}
+
 TAX_DOMAIN_HINTS = {
     "tax", "regime", "new", "old", "slab", "slabs", "deduction", "deductions",
     "rebate", "marginal", "relief", "hra", "rent", "metro", "city", "bengaluru",
     "bangalore", "hyderabad", "pune", "ahmedabad", "delhi", "mumbai", "kolkata",
-    "chennai", "80c", "80d", "80ccd", "87a", "115bac", "80tta", "80ttb", "123",
-    "124", "126", "156", "202", "nps", "ppf", "elss", "epf", "lic", "health",
-    "insurance", "standard", "cess", "salary", "interest", "savings", "senior",
-    "higher", "lower", "better", "compare", "difference", "save", "saving",
-    "number", "result", "calculate", "waterfall", "take-home", "pan", "aadhaar",
-    "privacy", "scope", "50", "lakh", "section", "sections", "act", "2025", "2026",
-    "12", "12.75", "12.85", "cliff", "tuition", "basic", "da", "checkup", "parents",
-    "winner", "why", "income", "taxable",
+    "chennai", "80c", "80d", "80ccd", "80ccd2", "87a", "115bac", "80tta", "80ttb",
+    "80e", "80g", "24b", "123", "124", "126", "129", "133", "156", "202", "22",
+    "nps", "ppf", "elss", "epf", "lic", "health", "medical", "insurance", "standard",
+    "cess", "salary", "interest", "savings", "senior", "higher", "lower", "better",
+    "compare", "difference", "save", "saving", "strategy", "strategies", "home",
+    "loan", "education", "donation", "donations", "number", "result", "calculate",
+    "waterfall", "take-home", "pan", "aadhaar", "privacy", "scope", "50", "lakh",
+    "section", "sections", "act", "2025", "2026", "2025-26", "2026-27", "12",
+    "12.75", "12.85", "cliff", "tuition", "basic", "da", "checkup", "parents",
+    "winner", "why", "income", "taxable", "employer",
 }
+
+FOLLOWUP_HINTS = (
+    "what about", "how about", "and ", "why?", "explain more", "tell me more",
+    "can i save", "how much", "which one", "that", "it", "same",
+)
 
 OUT_OF_SCOPE_PATTERNS = (
     r"\bcrypto\b",
@@ -53,17 +85,59 @@ OUT_OF_SCOPE_PATTERNS = (
     r"\bpoem\b",
 )
 
+GREETING_RE = re.compile(
+    r"^(?:hi+|hello+|hey+|namaste|good\s+(?:morning|afternoon|evening)|how\s+are\s+you|what'?s\s+up|sup)(?:\s+(?:pilot(?:\s+ai)?|there|bot))?[\s!.,?]*$",
+    re.IGNORECASE,
+)
+THANKS_BYE_RE = re.compile(
+    r"^(?:thanks?(?:\s+you)?(?:\s+so\s+much)?|thx|ty|bye|goodbye|see\s+you|ok(?:ay)?|got\s+it|cool|great|awesome|nice)[\s!.,?]*$",
+    re.IGNORECASE,
+)
+APP_HELP_RE = re.compile(
+    r"^(?:who\s+are\s+you|what\s+(?:can\s+you\s+do|is\s+pilot\s+ai|is\s+taxpilot)|help(?:\s+me)?|how\s+do\s+i\s+use\s+this)[\s!.,?]*$",
+    re.IGNORECASE,
+)
+
+
+def classify_intent(question: str) -> str:
+    """Classify user message before RAG retrieval to prevent greeting false positives."""
+    q = (question or "").strip()
+    if not q:
+        return "empty"
+    if GREETING_RE.match(q):
+        return "greeting"
+    if THANKS_BYE_RE.match(q):
+        return "thanks_bye"
+    if APP_HELP_RE.match(q):
+        return "app_help"
+    q_lower = q.lower()
+    for pattern in OUT_OF_SCOPE_PATTERNS:
+        if re.search(pattern, q_lower):
+            return "out_of_scope"
+    return "tax_query"
+
 
 def _tokenize(text: str) -> list[str]:
-    tokens = re.findall(r"[a-z0-9]+(?:\.[0-9]+)?", text.lower())
+    tokens = re.findall(r"[a-z0-9]+(?:[-.][a-z0-9]+)*", text.lower())
     return [t for t in tokens if t not in STOP_WORDS and len(t) > 1]
 
 
+def _expand_tokens(tokens: list[str]) -> list[str]:
+    expanded = list(tokens)
+    seen = set(tokens)
+    for tok in tokens:
+        for syn in TAX_SYNONYMS.get(tok, []):
+            if syn not in seen:
+                seen.add(syn)
+                expanded.append(syn)
+    return expanded
+
+
 def load_notes() -> list[dict[str, Any]]:
-    """Load and parse markdown knowledge notes with metadata headers."""
-    notes: list[dict[str, Any]] = []
+    """Load markdown knowledge notes and split each into section-level chunks."""
+    chunks: list[dict[str, Any]] = []
     if not KNOWLEDGE_DIR.exists():
-        return notes
+        return chunks
 
     for path in sorted(KNOWLEDGE_DIR.glob("*.md")):
         raw = path.read_text(encoding="utf-8")
@@ -83,67 +157,116 @@ def load_notes() -> list[dict[str, Any]]:
             else:
                 body_lines.append(line)
 
-        body = "\n".join(body_lines).strip()
-        notes.append(
-            {
-                "id": path.stem,
-                "filename": path.name,
-                "title": title,
-                "source": source,
-                "tags": tags,
-                "body": body,
-                "searchable": (title + " " + " ".join(tags) + " " + body).lower(),
-            }
-        )
-    return notes
+        full_body = "\n".join(body_lines).strip()
+        # Chunk by ## section headings for sharper retrieval
+        sections = re.split(r"(?m)^##\s+", full_body)
+        intro = sections[0].strip()
+
+        if len(sections) == 1:
+            chunks.append(
+                {
+                    "id": path.stem,
+                    "filename": path.name,
+                    "title": title,
+                    "section": title,
+                    "source": source,
+                    "tags": tags,
+                    "body": full_body,
+                    "searchable": (title + " " + " ".join(tags) + " " + full_body).lower(),
+                }
+            )
+            continue
+
+        for idx, sec in enumerate(sections[1:], start=1):
+            sec_lines = sec.splitlines()
+            heading = sec_lines[0].strip() if sec_lines else title
+            sec_body = "\n".join(sec_lines[1:]).strip()
+            combined = f"{intro}\n\n## {heading}\n{sec_body}".strip() if (idx == 1 and intro) else f"## {heading}\n{sec_body}".strip()
+            chunks.append(
+                {
+                    "id": f"{path.stem}#{idx}",
+                    "filename": path.name,
+                    "title": title,
+                    "section": heading,
+                    "source": source,
+                    "tags": tags,
+                    "body": combined,
+                    "searchable": (title + " " + heading + " " + " ".join(tags) + " " + combined).lower(),
+                }
+            )
+    return chunks
 
 
-def retrieve_notes(question: str, top_k: int = 2) -> tuple[list[dict[str, Any]], bool]:
-    """Return top matching verified notes and whether question is out of scope.
-
-    Returns (matches, is_out_of_scope).
-    """
+def retrieve_notes(
+    question: str,
+    top_k: int = 3,
+    has_context: bool = False,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Return top matching verified chunks using whole-word BM25-lite + synonym scoring."""
     q_lower = (question or "").lower().strip()
     if not q_lower:
         return [], False
 
-    # Flag clearly out-of-scope or non-tax topics immediately
     for pattern in OUT_OF_SCOPE_PATTERNS:
         if re.search(pattern, q_lower):
             return [], True
 
-    q_tokens = _tokenize(q_lower)
-    if not q_tokens:
+    raw_tokens = _tokenize(q_lower)
+    if not raw_tokens:
         return [], False
 
-    # Check if query even touches tax domain
+    q_tokens = _expand_tokens(raw_tokens)
     has_domain_word = any(tok in TAX_DOMAIN_HINTS for tok in q_tokens)
+    is_followup = has_context and any(h in q_lower for h in FOLLOWUP_HINTS)
 
-    notes = load_notes()
+    chunks = load_notes()
+    if not chunks:
+        return [], False
+
+    # Compute IDF across chunks for sharper discrimination
+    n_docs = len(chunks)
+    df: dict[str, int] = {}
+    for tok in set(q_tokens):
+        word_re = re.compile(rf"\b{re.escape(tok)}\b")
+        df[tok] = sum(1 for c in chunks if word_re.search(c["searchable"]))
+
     scored: list[tuple[float, dict[str, Any]]] = []
-    for note in notes:
+    for chunk in chunks:
         score = 0.0
-        tag_text = " ".join(note["tags"])
-        title_lower = note["title"].lower()
+        title_lower = chunk["title"].lower()
+        section_lower = chunk["section"].lower()
 
         for tok in q_tokens:
-            if tok in note["tags"]:
-                score += 4.0
-            elif tok in tag_text:
-                score += 2.5
-            if tok in title_lower:
-                score += 3.0
-            count = note["searchable"].count(tok)
-            if count > 0:
-                score += min(count, 4) * 0.8
+            word_re = re.compile(rf"\b{re.escape(tok)}\b")
+            idf = math.log(1.0 + (n_docs - df.get(tok, 0) + 0.5) / (df.get(tok, 0) + 0.5))
+            weight = 1.0 if tok in raw_tokens else 0.7
 
-        # Bonus for exact multi-word phrase match on tags
-        for tag in note["tags"]:
+            if tok in chunk["tags"]:
+                score += 3.2 * weight
+            elif any(word_re.search(tag) for tag in chunk["tags"]):
+                score += 2.0 * weight
+            if word_re.search(section_lower):
+                score += 4.2 * weight * idf
+            if word_re.search(title_lower):
+                score += 2.5 * weight * idf
+
+            tf = len(word_re.findall(chunk["searchable"]))
+            if tf > 0:
+                tf_norm = (tf * 1.6) / (tf + 0.8)
+                score += tf_norm * idf * weight
+
+        for tag in chunk["tags"]:
             if " " in tag and tag in q_lower:
-                score += 5.0
+                score += 5.5
 
-        if score >= 2.4 and (has_domain_word or score >= 5.0):
-            scored.append((score, note))
+        if score >= 2.2 and (has_domain_word or is_followup or score >= 5.5):
+            scored.append((score, chunk))
+
+    # Fallback for valid follow-up questions with active profile/chat context
+    if not scored and is_followup:
+        for chunk in chunks:
+            if chunk["filename"] in ("regimes.md", "tax_saving_strategies.md"):
+                scored.append((2.5, chunk))
 
     scored.sort(key=lambda item: item[0], reverse=True)
     return [item[1] for item in scored[:top_k]], False

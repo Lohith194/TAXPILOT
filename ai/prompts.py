@@ -13,8 +13,8 @@ import json
 import os
 from typing import Any
 
-from engine.calculator import format_inr
-from .retriever import retrieve_notes
+from engine.calculator import calculate_tax, format_inr
+from .retriever import classify_intent, retrieve_notes
 
 try:
     from google import genai
@@ -24,15 +24,74 @@ except ImportError:  # pragma: no cover - fallback when SDK isn't installed
     types = None  # type: ignore[assignment]
 
 
-SYSTEM_PROMPT = """You are PILOT AI, Your Intelligent Tax Co-Pilot — a calm, friendly Indian income tax companion for TAXPILOT.
+SYSTEM_PROMPT = """You are PILOT AI, Your Intelligent Tax Co-Pilot — an accurate, helpful Indian income tax assistant for TAXPILOT.
 Rules you must follow:
 1. Answer ONLY using the provided VERIFIED NOTES, CALCULATED RESULT JSON, and prior conversation turns.
-2. Never recalculate, invent, or override any rupee figure from the calculated result.
-3. Always show both Act labels when referencing sections, e.g. "Section 123 (earlier 80C)", "Section 126 (earlier 80D)", "Section 124 (earlier 80CCD)", "Section 156 (earlier 87A)", "Section 202 (earlier 115BAC)".
-4. When the user's calculated result and opportunities are provided, give clear, actionable Indian tax-saving explanations (such as regime comparison, HRA 50%/40% rule, unused deduction room, or why New Regime wins despite deductions).
-5. If the answer is not in the provided notes, say clearly: "I don't have a verified answer for that in TAXPILOT's notes."
-6. Keep answers concise, warm, plain-language, and under 180 words. Use short bullet points when helpful.
-7. Never ask for PAN, Aadhaar, or bank details."""
+2. Never recalculate, invent, or override any rupee figure from the calculated result or python_simulations.
+3. Always show both Act labels when referencing sections, e.g. "Section 123 (earlier 80C)", "Section 126 (earlier 80D)", "Section 124 (earlier 80CCD)", "Section 156 (earlier 87A)", "Section 202 (earlier 115BAC)", "Section 22 (earlier 24(b))", "Section 129 (earlier 80E)", "Section 133 (earlier 80G)".
+4. Clearly distinguish FY 2025-26 (Income-tax Act, 1961; 4 HRA metro cities) from Tax Year 2026-27 (Income-tax Act, 2025; 8 HRA metro cities) whenever relevant.
+5. When CALCULATED RESULT and python_simulations are provided, give clear, structured, actionable Indian tax guidance using those exact rupee figures.
+6. If the answer is not in the provided notes, say clearly: "I don't have a verified answer for that in TAXPILOT's notes."
+7. Keep answers concise, warm, plain-language, and under 200 words. Use short bullet points when helpful.
+8. Never ask for PAN, Aadhaar, or bank details."""
+
+
+def _compute_tax_saving_simulations(calc_result: dict[str, Any]) -> list[dict[str, Any]]:
+    """Run deterministic Python what-if checks for unused Old Regime deductions."""
+    inp = calc_result.get("inputs")
+    if not isinstance(inp, dict):
+        return []
+
+    base_old_tax = calc_result["old_regime"]["total_tax"]
+    base_new_tax = calc_result["new_regime"]["total_tax"]
+    sims: list[dict[str, Any]] = []
+
+    if inp.get("sec_123", 0) < 150_000:
+        test_inp = dict(inp, sec_123=150_000)
+        res = calculate_tax(test_inp)
+        old_saved = max(0, base_old_tax - res["old_regime"]["total_tax"])
+        if old_saved > 0:
+            sims.append(
+                {
+                    "action": "Max Section 123 (earlier 80C) to ₹1,50,000",
+                    "old_regime_tax_after": res["old_regime"]["total_tax"],
+                    "old_regime_tax_saved": old_saved,
+                    "new_regime_tax": base_new_tax,
+                    "beats_new_regime": res["old_regime"]["total_tax"] < base_new_tax,
+                }
+            )
+
+    if inp.get("nps_self", 0) < 50_000:
+        test_inp = dict(inp, nps_self=50_000)
+        res = calculate_tax(test_inp)
+        old_saved = max(0, base_old_tax - res["old_regime"]["total_tax"])
+        if old_saved > 0:
+            sims.append(
+                {
+                    "action": "Add ₹50,000 self NPS under Section 124 (earlier 80CCD(1B))",
+                    "old_regime_tax_after": res["old_regime"]["total_tax"],
+                    "old_regime_tax_saved": old_saved,
+                    "new_regime_tax": base_new_tax,
+                    "beats_new_regime": res["old_regime"]["total_tax"] < base_new_tax,
+                }
+            )
+
+    if inp.get("sec_123", 0) < 150_000 or inp.get("nps_self", 0) < 50_000:
+        test_inp = dict(inp, sec_123=150_000, nps_self=50_000)
+        res = calculate_tax(test_inp)
+        old_saved = max(0, base_old_tax - res["old_regime"]["total_tax"])
+        if old_saved > 0:
+            sims.append(
+                {
+                    "action": "Max both Section 123 (₹1.5L) and NPS Section 124 (₹50k)",
+                    "old_regime_tax_after": res["old_regime"]["total_tax"],
+                    "old_regime_tax_saved": old_saved,
+                    "new_regime_tax": base_new_tax,
+                    "beats_new_regime": res["old_regime"]["total_tax"] < base_new_tax,
+                }
+            )
+
+    return sims
 
 
 def _build_grounded_offline_answer(
@@ -51,7 +110,6 @@ def _build_grounded_offline_answer(
         hra = calc_result["hra"]
         inp = calc_result["inputs"]
 
-        # Personal comparison questions
         if any(k in q for k in ("higher", "lower", "better", "winner", "why", "my tax", "my result", "compare", "difference")):
             if comp["winner"] == "new":
                 parts.append(
@@ -88,6 +146,14 @@ def _build_grounded_offline_answer(
                     "The default New Regime is usually simpler because you don't need to submit deduction proofs."
                 )
 
+        elif any(k in q for k in ("save", "saving", "reduce", "optimize", "80c", "123", "nps", "124", "80ccd")):
+            sims = _compute_tax_saving_simulations(calc_result)
+            if sims:
+                lines = [f"• **{s['action']}**: saves **{format_inr(s['old_regime_tax_saved'])}** in Old Regime (tax becomes {format_inr(s['old_regime_tax_after'])} vs {format_inr(s['new_regime_tax'])} in New Regime)." for s in sims]
+                parts.append("Here are your exact Python-calculated Old Regime tax-saving options:\n" + "\n".join(lines))
+            elif comp["winner"] == "new" and new_r["total_tax"] == 0:
+                parts.append(f"Your New Regime tax is already **₹0** — no extra tax-saving investments are needed for tax reduction.")
+
         elif "hra" in q or "rent" in q:
             if hra.get("eligible") and not hra.get("missing_info"):
                 comp_h = hra["components"]
@@ -115,11 +181,9 @@ def _build_grounded_offline_answer(
                     f"reducing your slab tax of {format_inr(new_r['slab_tax'])} to **₹0**."
                 )
 
-    # Extract concise relevant bullets from top retrieved verified notes
     if notes:
         primary = notes[0]
         body_paras = [p.strip() for p in primary["body"].split("\n\n") if p.strip()]
-        snippet = ""
         q_words = set(w for w in q.split() if len(w) > 2)
         best_p = ""
         best_score = -1
@@ -148,7 +212,7 @@ def _build_grounded_offline_answer(
 
 
 def _format_calc_context(calc_result: dict[str, Any] | None) -> str:
-    """Serialize Python-calculated tax breakdown and opportunities for Gemini."""
+    """Serialize Python-calculated breakdown, opportunities & simulations for Gemini."""
     if not calc_result:
         return "None provided."
 
@@ -168,9 +232,12 @@ def _format_calc_context(calc_result: dict[str, Any] | None) -> str:
                 }
             )
 
+    simulations = _compute_tax_saving_simulations(calc_result)
+
     return json.dumps(
         {
             "tax_year": calc_result["meta"]["tax_year"],
+            "act_name": calc_result["meta"]["act_name"],
             "age_group": calc_result["inputs"]["age_group"],
             "gross_income": calc_result["gross_income"],
             "hra": {
@@ -187,6 +254,7 @@ def _format_calc_context(calc_result: dict[str, Any] | None) -> str:
                 "marginal_relief": calc_result["new_regime"]["marginal_relief"],
                 "cess": calc_result["new_regime"]["cess"],
                 "standard_deduction": calc_result["new_regime"]["standard_deduction"],
+                "slabs": calc_result["new_regime"]["slabs"],
             },
             "old_regime": {
                 "total_tax": calc_result["old_regime"]["total_tax"],
@@ -198,10 +266,12 @@ def _format_calc_context(calc_result: dict[str, Any] | None) -> str:
                 "total_deductions": calc_result["old_regime"]["total_deductions"],
                 "rebate": calc_result["old_regime"]["rebate"],
                 "cess": calc_result["old_regime"]["cess"],
+                "slabs": calc_result["old_regime"]["slabs"],
             },
             "winner": calc_result["comparison"]["winner"],
             "savings": calc_result["comparison"]["savings"],
             "opportunities": opportunities_summary,
+            "python_simulations": simulations,
         },
         indent=2,
     )
@@ -219,7 +289,8 @@ def _try_gemini_api(
         return None
 
     context_blocks = [
-        f"--- NOTE: {n['title']} (Source: {n['source']}) ---\n{n['body']}" for n in notes
+        f"--- NOTE: {n['title']} · {n.get('section', '')} (Source: {n['source']}) ---\n{n['body']}"
+        for n in notes
     ]
     calc_json = _format_calc_context(calc_result)
 
@@ -232,7 +303,7 @@ def _try_gemini_api(
 
     contents: list[Any] = []
     if history:
-        for turn in history[-6:]:
+        for turn in history[-10:]:
             if not isinstance(turn, dict):
                 continue
             text = str(turn.get("text") or "").strip()
@@ -253,7 +324,7 @@ def _try_gemini_api(
             config=types.GenerateContentConfig(
                 system_instruction=SYSTEM_PROMPT,
                 temperature=0.2,
-                max_output_tokens=420,
+                max_output_tokens=500,
             ),
         )
         text = (getattr(response, "text", None) or "").strip()
@@ -269,7 +340,9 @@ def answer_question(
 ) -> dict[str, Any]:
     """Answer a user's question strictly from verified notes (+ Gemini SDK phrasing)."""
     cleaned = (question or "").strip()
-    if not cleaned:
+    intent = classify_intent(cleaned)
+
+    if intent == "empty":
         return {
             "found": False,
             "answer": "Ask me anything about your comparison, tax slabs, HRA, Section 123 (earlier 80C), Section 126 (earlier 80D), NPS, rebate, or marginal relief!",
@@ -283,7 +356,82 @@ def answer_question(
             ],
         }
 
-    matches, is_out_of_scope = retrieve_notes(cleaned, top_k=2)
+    if intent == "greeting":
+        if calc_result:
+            comp = calc_result["comparison"]
+            year_label = calc_result["meta"]["label"]
+            greeting_msg = (
+                f"Hello! I'm **PILOT AI**, Your Intelligent Tax Co-Pilot. "
+                f"I can see your **{year_label}** calculation ({comp['headline']}). "
+                "Ask me anything about why this regime wins, your HRA, deductions, or how to save more tax!"
+            )
+        else:
+            greeting_msg = (
+                "Hello! I'm **PILOT AI**, Your Intelligent Tax Co-Pilot. "
+                "Ask me about Old vs New tax regimes, slabs, HRA, Section 123 (earlier 80C), "
+                "Section 126 (earlier 80D), NPS, or Section 156 (earlier 87A) rebate."
+            )
+        return {
+            "found": True,
+            "answer": greeting_msg,
+            "sources": [],
+            "mode": "intent_greeting",
+            "suggestions": [
+                "Why is my old regime tax higher?",
+                "Which cities get 50% HRA in 2026-27?",
+                "Explain Section 123 (earlier 80C)",
+            ],
+        }
+
+    if intent == "thanks_bye":
+        return {
+            "found": True,
+            "answer": "You're welcome! Let me know anytime you want to compare regimes, check deductions, or test a What-If scenario.",
+            "sources": [],
+            "mode": "intent_thanks",
+            "suggestions": [
+                "How can I save more tax?",
+                "Compare FY 2025-26 vs Tax Year 2026-27",
+            ],
+        }
+
+    if intent == "app_help":
+        return {
+            "found": True,
+            "answer": (
+                "I'm **PILOT AI**, Your Intelligent Tax Co-Pilot inside TAXPILOT. "
+                "Python calculates all your exact tax numbers, and I explain them using verified Indian income tax notes "
+                "for **FY 2025-26** and **Tax Year 2026-27** (resident salaried individuals up to ₹50 lakh)."
+            ),
+            "sources": [],
+            "mode": "intent_help",
+            "suggestions": [
+                "Why is my old regime tax higher?",
+                "How is marginal relief calculated?",
+                "Explain Section 126 (earlier 80D)",
+            ],
+        }
+
+    if intent == "out_of_scope":
+        return {
+            "found": False,
+            "answer": (
+                "I don't have a verified answer for that in TAXPILOT's notes. "
+                "Version 1 covers resident salaried income up to ₹50 lakh, both tax regimes, slabs, HRA, "
+                "rebate/marginal relief, and Sections 123, 124, and 126 (earlier 80C, 80CCD, 80D). "
+                "For other topics (like capital gains, business income, crypto, or filing advice), please check incometaxindia.gov.in or a qualified CA."
+            ),
+            "sources": [],
+            "mode": "refusal",
+            "suggestions": [
+                "Why is my old regime tax higher?",
+                "What is Section 156 (earlier 87A) rebate?",
+                "Which cities get 50% HRA in 2026-27?",
+            ],
+        }
+
+    has_context = bool(calc_result) or bool(history and len(history) > 1)
+    matches, is_out_of_scope = retrieve_notes(cleaned, top_k=3, has_context=has_context)
 
     if is_out_of_scope or not matches:
         return {
@@ -311,14 +459,20 @@ def answer_question(
         answer_text = _build_grounded_offline_answer(cleaned, matches, calc_result)
         mode = "verified_notes"
 
-    sources = [
-        {
-            "title": n["title"],
-            "source": n["source"],
-            "file": n["filename"],
-        }
-        for n in matches
-    ]
+    # Deduplicate source pills by file so chunked hits don't repeat the same document title
+    seen_files: set[str] = set()
+    sources: list[dict[str, str]] = []
+    for n in matches:
+        if n["filename"] in seen_files:
+            continue
+        seen_files.add(n["filename"])
+        sources.append(
+            {
+                "title": n["title"],
+                "source": n["source"],
+                "file": n["filename"],
+            }
+        )
 
     return {
         "found": True,
@@ -329,6 +483,6 @@ def answer_question(
         "suggestions": [
             "Why is my old regime tax higher?",
             "How is HRA calculated?",
-            "Explain Section 126 (earlier 80D)",
+            "Compare FY 2025-26 vs 2026-27",
         ],
     }

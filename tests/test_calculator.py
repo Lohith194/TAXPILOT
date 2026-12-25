@@ -190,6 +190,39 @@ class TestEdgeCasesAndFeatures(unittest.TestCase):
         self.assertIn("python_simulations", ctx_json)
         self.assertIn("Max Section 123", ctx_json)
 
+    def test_chatbot_definitions_regimes_deductions_hra_and_unrelated(self):
+        # Basic tax definitions
+        def_ans = answer_question("What is income tax?")
+        self.assertTrue(def_ans["found"])
+        self.assertGreaterEqual(len(def_ans["sources"]), 1)
+        self.assertTrue(any(s["file"] == "income_tax_basics.md" for s in def_ans["sources"]))
+
+        tds_ans = answer_question("What is Form 16 and TDS?")
+        self.assertTrue(tds_ans["found"])
+        self.assertTrue(any(s["file"] == "income_tax_basics.md" for s in tds_ans["sources"]))
+
+        # Deductions
+        ded_ans = answer_question("What is the 80D health insurance limit?")
+        self.assertTrue(ded_ans["found"])
+        self.assertTrue(any(s["file"] == "deductions.md" for s in ded_ans["sources"]))
+
+        # HRA
+        hra_ans = answer_question("How is HRA calculated in Bengaluru?")
+        self.assertTrue(hra_ans["found"])
+        self.assertTrue(any(s["file"] == "hra.md" for s in hra_ans["sources"]))
+
+        # Tax regimes
+        reg_ans = answer_question("Compare New vs Old tax regime")
+        self.assertTrue(reg_ans["found"])
+        self.assertTrue(any(s["file"] == "regimes.md" for s in reg_ans["sources"]))
+
+        # Unrelated & out-of-scope questions still refused cleanly
+        for bad_q in ("What is the weather today?", "Write a cricket poem", "How are crypto futures taxed?"):
+            bad_ans = answer_question(bad_q)
+            self.assertFalse(bad_ans["found"])
+            self.assertEqual(bad_ans["mode"], "refusal")
+            self.assertEqual(bad_ans["sources"], [])
+
     def test_ask_saathi_gemini_sdk_mocked(self):
         import ai.prompts as prompts_mod
 

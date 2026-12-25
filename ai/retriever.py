@@ -39,6 +39,17 @@ TAX_SYNONYMS: dict[str, list[str]] = {
     "fy25": ["2025-26"],
     "fy26": ["2026-27"],
     "save": ["saving", "strategies", "deduction"],
+    "meaning": ["definition", "basics", "what"],
+    "define": ["definition", "basics"],
+    "bracket": ["slab", "slabs"],
+    "brackets": ["slab", "slabs"],
+    "rate": ["slab", "slabs"],
+    "rates": ["slab", "slabs"],
+    "exempt": ["exemption", "hra", "deduction"],
+    "exemption": ["hra", "deduction", "rebate"],
+    "salary": ["salaried", "gross", "income"],
+    "tds": ["form 16", "itr"],
+    "filing": ["itr", "form 16"],
 }
 
 TAX_DOMAIN_HINTS = {
@@ -54,7 +65,9 @@ TAX_DOMAIN_HINTS = {
     "waterfall", "take-home", "pan", "aadhaar", "privacy", "scope", "50", "lakh",
     "section", "sections", "act", "2025", "2026", "2025-26", "2026-27", "12",
     "12.75", "12.85", "cliff", "tuition", "basic", "da", "checkup", "parents",
-    "winner", "why", "income", "taxable", "employer",
+    "winner", "why", "income", "taxable", "employer", "definition", "meaning",
+    "basics", "tds", "form", "16", "itr", "filing", "bracket", "brackets", "rate",
+    "rates", "exemption", "exemptions", "allowance", "allowances", "direct",
 }
 
 FOLLOWUP_HINTS = (
@@ -238,7 +251,8 @@ def retrieve_notes(
 
         for tok in q_tokens:
             word_re = re.compile(rf"\b{re.escape(tok)}\b")
-            idf = math.log(1.0 + (n_docs - df.get(tok, 0) + 0.5) / (df.get(tok, 0) + 0.5))
+            raw_idf = math.log(1.0 + (n_docs - df.get(tok, 0) + 0.5) / (df.get(tok, 0) + 0.5))
+            idf = max(0.35, raw_idf)
             weight = 1.0 if tok in raw_tokens else 0.7
 
             if tok in chunk["tags"]:
@@ -259,7 +273,7 @@ def retrieve_notes(
             if " " in tag and tag in q_lower:
                 score += 5.5
 
-        if score >= 2.2 and (has_domain_word or is_followup or score >= 5.5):
+        if score >= 1.8 and (has_domain_word or is_followup or score >= 5.0):
             scored.append((score, chunk))
 
     # Fallback for valid follow-up questions with active profile/chat context

@@ -48,10 +48,33 @@ window.TS = window.TS || {};
   };
 
   TS.formatMarkdownLite = function (text) {
-    const safe = TS.escapeHTML(text);
-    return safe
-      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\n/g, '<br>');
+    const lines = String(text ?? '').split('\n');
+    const out = [];
+    let i = 0;
+
+    function inlineFmt(str) {
+      return TS.escapeHTML(str).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    }
+
+    while (i < lines.length) {
+      const line = lines[i].trim();
+      if (line.startsWith('|') && line.endsWith('|') && i + 1 < lines.length && /^\|[\s:|-]+\|$/.test(lines[i + 1].trim())) {
+        const headers = line.slice(1, -1).split('|').map((c) => inlineFmt(c.trim()));
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
+          rows.push(lines[i].trim().slice(1, -1).split('|').map((c) => inlineFmt(c.trim())));
+          i += 1;
+        }
+        const thead = '<thead><tr>' + headers.map((h) => `<th>${h}</th>`).join('') + '</tr></thead>';
+        const tbody = '<tbody>' + rows.map((r) => '<tr>' + r.map((c) => `<td>${c}</td>`).join('') + '</tr>').join('') + '</tbody>';
+        out.push(`<div class="chat-table-wrap"><table class="chat-table">${thead}${tbody}</table></div>`);
+        continue;
+      }
+      out.push(inlineFmt(lines[i]));
+      i += 1;
+    }
+    return out.join('<br>').replace(/(<br>)+(<div class="chat-table-wrap">)/g, '$2').replace(/(<\/div>)(<br>)+/g, '$1');
   };
 
   TS.animateCountUp = function (el, target, duration = 720) {

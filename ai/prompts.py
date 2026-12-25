@@ -13,7 +13,9 @@ import json
 import os
 from typing import Any
 
-from engine.calculator import calculate_tax, format_inr
+from engine.calculator import ValidationError, calculate_tax, format_inr
+from engine.eligibility import find_opportunities
+from .nlu import build_conversational_profile, extract_tax_entities, is_calculation_request, normalize_query
 from .retriever import classify_intent, retrieve_notes
 
 try:
@@ -277,11 +279,55 @@ def _format_calc_context(calc_result: dict[str, Any] | None) -> str:
     )
 
 
+def _build_calculation_offline_answer(
+    calc_result: dict[str, Any],
+    preferred_regime: str = "both",
+) -> str:
+    """Build a crisp Markdown comparison table + step-by-step calculation from Python figures."""
+    new_r = calc_result["new_regime"]
+    old_r = calc_result["old_regime"]
+    comp = calc_result["comparison"]
+    meta = calc_result["meta"]
+
+    lines = [
+        f"Here is your Python-verified calculation for **{meta['label']}** ({meta['act_name']}):",
+        "",
+        "| Component | New Regime (Sec 202 / 115BAC) | Old Regime |",
+        "| --- | ---: | ---: |",
+        f"| Gross Income | {format_inr(calc_result['gross_income'])} | {format_inr(calc_result['gross_income'])} |",
+        f"| Total Deductions | -{format_inr(new_r['total_deductions'])} | -{format_inr(old_r['total_deductions'])} |",
+        f"| **Taxable Income** | **{format_inr(new_r['taxable_income'])}** | **{format_inr(old_r['taxable_income'])}** |",
+        f"| Tax Before Rebate | {format_inr(new_r['slab_tax'])} | {format_inr(old_r['slab_tax'])} |",
+        f"| Rebate (Sec 156 / 87A) | {'-' + format_inr(new_r['rebate']) if new_r['rebate'] > 0 else '₹0'} | {'-' + format_inr(old_r['rebate']) if old_r['rebate'] > 0 else '₹0'} |",
+    ]
+    if new_r["marginal_relief"] > 0:
+        lines.append(f"| Marginal Relief | -{format_inr(new_r['marginal_relief'])} | ₹0 |")
+    lines.extend([
+        f"| 4% Health & Ed. Cess | {format_inr(new_r['cess'])} | {format_inr(old_r['cess'])} |",
+        f"| **Final Tax Payable** | **{format_inr(new_r['total_tax'])}** | **{format_inr(old_r['total_tax'])}** |",
+        "",
+    ])
+
+    focus = old_r if preferred_regime == "old" else new_r if preferred_regime == "new" else (
+        old_r if comp["winner"] == "old" else new_r
+    )
+    active_slabs = [s for s in focus["slabs"] if s["taxable_in_slab"] > 0]
+    if active_slabs:
+        slab_steps = ", ".join(
+            f"{s['label']} @ {s['rate_percent']}% = {format_inr(s['tax'])}" for s in active_slabs
+        )
+        lines.append(f"**Step-by-step ({focus['name']}):** {slab_steps}.")
+    lines.append(f"**Verdict:** {comp['headline']}.")
+    return "\n".join(lines)
+
+
 def _try_gemini_api(
     question: str,
     notes: list[dict[str, Any]],
     calc_result: dict[str, Any] | None,
     history: list[dict[str, Any]] | None = None,
+    calculation_mode: bool = False,
+    preferred_regime: str = "both",
 ) -> str | None:
     """Call Google Gemini API via the official google-genai SDK."""
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -293,12 +339,17 @@ def _try_gemini_api(
         for n in notes
     ]
     calc_json = _format_calc_context(calc_result)
+    calc_instruction = (
+        f"Present a clean Markdown comparison table (New Regime vs Old Regime with Gross Income, Deductions, Taxable Income, Tax Before Rebate, Rebate, Marginal Relief if >0, 4% Cess, Final Tax) and brief step-by-step explanation. Focus on '{preferred_regime}' regime if specified. Use ONLY the exact numbers in CALCULATED RESULT.\n\n"
+        if calculation_mode and calc_result
+        else ""
+    )
 
     user_prompt = (
         "VERIFIED NOTES:\n\n"
         + "\n\n".join(context_blocks)
         + f"\n\nCALCULATED RESULT (use these exact figures, do NOT recalculate):\n{calc_json}"
-        + f"\n\nUSER QUESTION: {question}"
+        + f"\n\n{calc_instruction}USER QUESTION: {question}"
     )
 
     contents: list[Any] = []
@@ -337,9 +388,10 @@ def answer_question(
     question: str,
     calc_result: dict[str, Any] | None = None,
     history: list[dict[str, Any]] | None = None,
+    base_profile: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Answer a user's question strictly from verified notes (+ Gemini SDK phrasing)."""
-    cleaned = (question or "").strip()
+    """Answer a user's question strictly from verified notes + Python tax engine."""
+    cleaned = normalize_query(question)
     intent = classify_intent(cleaned)
 
     if intent == "empty":
@@ -429,6 +481,107 @@ def answer_question(
                 "Which cities get 50% HRA in 2026-27?",
             ],
         }
+
+    # Conversational entity & calculation check (Python calculates, never Gemini)
+    raw_base = base_profile or (calc_result.get("inputs") if isinstance(calc_result, dict) else None)
+    merged_profile, conv_meta = build_conversational_profile(cleaned, history=history, base_profile=raw_base)
+    curr_entities = extract_tax_entities(cleaned)
+    calc_requested = is_calculation_request(cleaned, curr_entities, history=history)
+
+    if calc_requested:
+        salary = merged_profile.get("annual_salary")
+        if not salary or salary <= 0:
+            return {
+                "found": True,
+                "answer": (
+                    "I'd be happy to calculate that using TAXPILOT's Python tax engine! "
+                    "Could you share your **annual salary** (for example: `12 lakh` or `18,00,000`)? "
+                    "You can also mention the tax year (`2026-27` or `FY 2025-26`) and any deductions like `80C` or `NPS`."
+                ),
+                "sources": [],
+                "mode": "needs_info",
+                "suggestions": [
+                    "Calculate tax for 12 lakh salary",
+                    "Calculate tax for 18 lakh with 1.5 lakh 80C",
+                    "Compare FY 2025-26 vs 2026-27",
+                ],
+            }
+
+        try:
+            calc_result = calculate_tax(merged_profile)
+            calc_result["opportunities"] = find_opportunities(merged_profile, calc_result)
+        except ValidationError as verr:
+            if verr.code == "outside_v1_scope":
+                return {
+                    "found": True,
+                    "answer": (
+                        f"TAXPILOT's calculator supports resident salaried income up to **₹50,00,000** "
+                        f"(you entered {format_inr(salary)}). Above ₹50 lakh, statutory **surcharge** slabs apply "
+                        "(starting at 10% for ₹50L–₹1Cr), which are outside Version 1's calculator scope. "
+                        "Please verify exact surcharge calculations on incometaxindia.gov.in or with a CA."
+                    ),
+                    "sources": [{"title": "Income-tax Act, 2025 — Section Renumbering Guide", "source": "TAXPILOT Verified Notes", "file": "sections_2025_map.md"}],
+                    "mode": "scope_limit",
+                    "suggestions": ["Calculate tax for 45 lakh salary", "Explain New vs Old Regime"],
+                }
+            return {
+                "found": False,
+                "answer": verr.message,
+                "sources": [],
+                "mode": "validation_error",
+                "suggestions": ["Calculate tax for 12 lakh salary"],
+            }
+
+        matches, _ = retrieve_notes(
+            f"tax regime slabs rebate marginal relief {merged_profile.get('tax_year', '2026-27')}",
+            top_k=2,
+            has_context=True,
+        )
+        pref = conv_meta.get("preferred_regime", "both")
+        llm_answer = _try_gemini_api(
+            cleaned,
+            matches,
+            calc_result,
+            history=history,
+            calculation_mode=True,
+            preferred_regime=pref,
+        )
+        answer_text = llm_answer or _build_calculation_offline_answer(calc_result, preferred_regime=pref)
+        mode = "llm_grounded" if llm_answer else "python_calculated"
+
+        seen_files: set[str] = set()
+        sources: list[dict[str, str]] = []
+        for n in matches:
+            if n["filename"] not in seen_files:
+                seen_files.add(n["filename"])
+                sources.append({"title": n["title"], "source": n["source"], "file": n["filename"]})
+
+        return {
+            "found": True,
+            "answer": answer_text,
+            "sources": sources,
+            "mode": mode,
+            "calculated": {
+                "tax_year": calc_result["meta"]["tax_year"],
+                "new_tax": calc_result["new_regime"]["total_tax"],
+                "old_tax": calc_result["old_regime"]["total_tax"],
+                "winner": calc_result["comparison"]["winner"],
+            },
+            "disclaimer": "Educational estimate calculated by TAXPILOT's Python engine. Not professional tax advice.",
+            "suggestions": [
+                "What if my salary increases to 15 lakhs?",
+                "Now calculate under the Old Regime",
+                "How much can I save with 1.5 lakh 80C?",
+            ],
+        }
+
+    # If user previously gave a salary in chat history, keep it available for follow-up RAG questions
+    if calc_result is None and merged_profile.get("annual_salary"):
+        try:
+            calc_result = calculate_tax(merged_profile)
+            calc_result["opportunities"] = find_opportunities(merged_profile, calc_result)
+        except ValidationError:
+            calc_result = None
 
     has_context = bool(calc_result) or bool(history and len(history) > 1)
     matches, is_out_of_scope = retrieve_notes(cleaned, top_k=3, has_context=has_context)

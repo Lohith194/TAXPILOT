@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
+
+from .nlu import normalize_query
 
 KNOWLEDGE_DIR = Path(__file__).resolve().parent / "knowledge"
 
@@ -114,7 +117,7 @@ APP_HELP_RE = re.compile(
 
 def classify_intent(question: str) -> str:
     """Classify user message before RAG retrieval to prevent greeting false positives."""
-    q = (question or "").strip()
+    q = normalize_query(question)
     if not q:
         return "empty"
     if GREETING_RE.match(q):
@@ -128,6 +131,20 @@ def classify_intent(question: str) -> str:
         if re.search(pattern, q_lower):
             return "out_of_scope"
     return "tax_query"
+
+
+def _char_trigram_sim(a: str, b: str) -> float:
+    """Lightweight semantic-like character trigram cosine similarity (zero external deps)."""
+    def trigrams(s: str) -> Counter[str]:
+        clean = f" {re.sub(r'[^a-z0-9 ]+', ' ', s.lower()).strip()} "
+        return Counter(clean[i : i + 3] for i in range(max(0, len(clean) - 2)))
+
+    ca, cb = trigrams(a), trigrams(b)
+    if not ca or not cb:
+        return 0.0
+    dot = sum(ca[k] * cb[k] for k in ca.keys() & cb.keys())
+    norm = math.sqrt(sum(v * v for v in ca.values())) * math.sqrt(sum(v * v for v in cb.values()))
+    return (dot / norm) if norm else 0.0
 
 
 def _tokenize(text: str) -> list[str]:
@@ -215,8 +232,8 @@ def retrieve_notes(
     top_k: int = 3,
     has_context: bool = False,
 ) -> tuple[list[dict[str, Any]], bool]:
-    """Return top matching verified chunks using whole-word BM25-lite + synonym scoring."""
-    q_lower = (question or "").lower().strip()
+    """Return top matching verified chunks using whole-word BM25-lite + trigram similarity."""
+    q_lower = normalize_query(question).lower()
     if not q_lower:
         return [], False
 
@@ -272,6 +289,9 @@ def retrieve_notes(
         for tag in chunk["tags"]:
             if " " in tag and tag in q_lower:
                 score += 5.5
+
+        sim = _char_trigram_sim(q_lower, f"{chunk['title']} {chunk['section']} {' '.join(chunk['tags'])}")
+        score += sim * 2.2
 
         if score >= 1.8 and (has_domain_word or is_followup or score >= 5.0):
             scored.append((score, chunk))

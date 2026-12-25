@@ -99,13 +99,14 @@ def handle_ask(payload: dict[str, Any]) -> tuple[dict[str, Any], int]:
     history = raw_history if isinstance(raw_history, list) else None
     calc_result = None
     profile = payload.get("profile")
-    if isinstance(profile, dict) and profile.get("annual_salary") not in (None, ""):
+    base_profile = profile if isinstance(profile, dict) else None
+    if base_profile and base_profile.get("annual_salary") not in (None, ""):
         try:
-            calc_result = calculate_tax(profile)
-            calc_result["opportunities"] = find_opportunities(profile, calc_result)
+            calc_result = calculate_tax(base_profile)
+            calc_result["opportunities"] = find_opportunities(base_profile, calc_result)
         except ValidationError:
             calc_result = None
-    return answer_question(question, calc_result, history=history), 200
+    return answer_question(question, calc_result, history=history, base_profile=base_profile), 200
 
 
 def handle_report_pdf(payload: dict[str, Any]) -> bytes:

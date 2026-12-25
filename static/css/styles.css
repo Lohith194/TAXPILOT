@@ -2064,6 +2064,39 @@ input[type="range"].ts-slider::-moz-range-thumb {
   border-bottom-right-radius: 4px;
 }
 
+.chat-table-wrap {
+  margin: 8px 0;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.chat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-table th {
+  background: var(--teal-50);
+  color: var(--teal-900);
+  text-align: left;
+  padding: 6px 8px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.chat-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid rgba(15, 76, 92, 0.05);
+  color: var(--ink-700);
+}
+
+.chat-table tr:last-child td {
+  border-bottom: 0;
+}
+
 .chat-sources {
   display: flex;
   flex-wrap: wrap;
